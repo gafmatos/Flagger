@@ -31,3 +31,4 @@ struct CountryDetailView: View {
         .padding()
     }
 }
+

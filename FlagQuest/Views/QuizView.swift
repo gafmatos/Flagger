@@ -1,6 +1,27 @@
 import SwiftUI
 
 struct QuizView: View {
+    
+    func newQuestion() {
+        options = Array(countries.shuffled().prefix(4))
+        answer = options.randomElement()
+        selected = nil
+    }
+
+    func color(option: Country) -> Color {
+        guard selected != nil else { return .white }
+        if option.id == answer?.id { return .fqCorrect }
+        if option.id == selected?.id { return .fqWrong }
+        return .fqBorder
+    }
+
+    func textColor(option: Country) -> Color {
+        guard selected != nil else { return .fqInk }
+        if option.id == answer?.id || option.id == selected?.id { return .white }
+        return .fqMuted
+    }
+    
+    
     @State private var countries: [Country] = []
     @State private var options: [Country] = []
     @State private var answer: Country?
@@ -10,47 +31,86 @@ struct QuizView: View {
 
     var body: some View {
         VStack(spacing: 20) {
-            Text("Question \(questionNumber) · Score: \(score)")
-                .font(.headline)
+            HStack {
+                Text("Question \(questionNumber)")
+                    .font(.headline)
+                    .foregroundStyle(Color.fqMuted)
+                Spacer()
+                Text("Score: \(score)")
+                    .font(.headline)
+                    .foregroundStyle(Color.fqAccent)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
+                    .background(Color.fqAccentSoft)
+                    .clipShape(Capsule())
+            }
 
             if let answer {
-                AsyncImage(url: URL(string: answer.flag.url_png)) { image in
-                    image.resizable().scaledToFit()
-                } placeholder: {
-                    ProgressView()
-                }
-                .frame(height: 150)
+                VStack(spacing: 16) {
+                    AsyncImage(url: URL(string: answer.flag.url_png)) { image in
+                        image.resizable().scaledToFit()
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                            .shadow(radius: 4)
+                    } placeholder: {
+                        ProgressView()
+                    }
+                    .frame(height: 130)
 
-                Text("Which country is this?")
-                    .font(.title2)
-                    .bold()
+                    Text("Which country is this?")
+                        .font(.system(size: 22, weight: .bold, design: .rounded))
+                        .foregroundStyle(Color.fqInk)
+                }
+                .padding(24)
+                .frame(maxWidth: .infinity)
+                .background(.white)
+                .clipShape(RoundedRectangle(cornerRadius: 24))
 
                 ForEach(options) { option in
                     Button {
-                        choose(option)
+                        selected = option
+                        if option.id == answer.id {
+                            score += 1
+                        }
                     } label: {
                         Text(option.names.common)
+                            .font(.headline)
                             .frame(maxWidth: .infinity)
                             .padding()
-                            .background(color(for: option))
-                            .foregroundStyle(.white)
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                            .background(color(option: option))
+                            .foregroundStyle(textColor(option: option))
+                            .clipShape(RoundedRectangle(cornerRadius: 14))
                     }
                     .disabled(selected != nil)
                 }
 
-                if selected != nil {
-                    Button("Next Question") {
+                Spacer()
+
+                if let selected {
+                    Text(selected.id == answer.id ? "Correct!" : "Not quite. It's \(answer.names.common).")
+                        .font(.headline)
+                        .foregroundStyle(selected.id == answer.id ? Color.fqCorrect : Color.fqWrong)
+
+                    Button {
                         questionNumber += 1
                         newQuestion()
+                    } label: {
+                        Text("Next Question")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity)
+                            .padding()
+                            .background(Color.fqInk)
+                            .foregroundStyle(.white)
+                            .clipShape(RoundedRectangle(cornerRadius: 16))
                     }
-                    .buttonStyle(.borderedProminent)
                 }
             } else {
+                Spacer()
                 ProgressView("Loading...")
+                Spacer()
             }
         }
         .padding()
+        .background(Color.fqBackground)
         .task {
             do {
                 countries = try await CountryService.getAllCountries()
@@ -61,23 +121,5 @@ struct QuizView: View {
         }
     }
 
-    func newQuestion() {
-        options = Array(countries.shuffled().prefix(4))
-        answer = options.randomElement()
-        selected = nil
-    }
 
-    func choose(_ option: Country) {
-        selected = option
-        if option.id == answer?.id {
-            score += 1
-        }
-    }
-
-    func color(for option: Country) -> Color {
-        guard selected != nil else { return .blue }
-        if option.id == answer?.id { return .green }
-        if option.id == selected?.id { return .red }
-        return .gray
-    }
 }
